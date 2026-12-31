@@ -1,66 +1,79 @@
-# ETTh2 预测可视化
+# ETTh2 Forecast Visualization
 
-本目录提供 FusAD 和 PatchTST 在 ETTh2 数据集上的预测可视化代码。脚本会加载已经保存的模型权重，对固定测试窗口执行推理，并导出图像和逐点数据。
+`plot_fig11.py` compares FusAD and PatchTST forecasts on the ETTh2 dataset. It loads the saved model weights, runs inference on fixed test windows, and exports the figures and the values plotted at each time step. It does not retrain either model.
 
-## 目录结构
+## Directory structure
 
-    fig11_visualization/
-    ├── plot_fig11.py          # 推理和绘图入口
-    ├── common.py              # 数据协议和权重加载
-    ├── data/ETTh2.csv         # 示例使用的 ETTh2 数据
-    ├── models/                # 绘图所需的 FusAD 和 PatchTST 模型源码
-    ├── weights/               # FusAD 和 PatchTST 预测权重
-    └── requirements.txt       # NumPy、Matplotlib、einops
+```text
+./
+├── plot_fig11.py          # Runs inference and generates the plots
+├── common.py              # Handles data preparation and model loading
+├── data/ETTh2.csv         # ETTh2 data used in the examples
+├── models/                # FusAD and PatchTST model implementations
+├── weights/               # Pretrained weights for both forecasting models
+└── requirements.txt       # NumPy, Matplotlib, and einops
+```
 
-## 环境安装
+## Install dependencies
 
-推荐使用 Python 3.8 或更高版本。先安装绘图依赖：
+We recommend Python 3.8 or later. Install the plotting dependencies from the directory containing `plot_fig11.py`.
 
-    pip install -r requirements.txt
+```bash
+pip install -r requirements.txt
+```
 
-还需要安装 PyTorch 2.0 或更高版本。CPU 环境可以直接运行：
+The script also requires PyTorch 2.0 or later. For CPU inference, install PyTorch with the following command.
 
-    pip install torch
+```bash
+pip install torch
+```
 
-如果使用 GPU，请按照 PyTorch 官方页面选择对应 CUDA 版本的安装命令。
+For GPU inference, follow the [PyTorch installation instructions](https://pytorch.org/get-started/locally/) and select the command for your CUDA version.
 
-## 生成可视化结果
+## Generate the figures
 
-在本目录中运行：
+### CPU
 
-    python plot_fig11.py --device cpu
+```bash
+python plot_fig11.py --device cpu
+```
 
-使用 GPU 时运行：
+### CUDA-enabled GPU
 
-    python plot_fig11.py --device cuda
+```bash
+python plot_fig11.py --device cuda
+```
 
-脚本只执行模型推理，不会重新训练 FusAD 或 PatchTST。
+## Output files
 
-## 输出文件
+By default, the script writes the following files to `results/`.
 
-默认输出目录为 results/。
+| File | Contents |
+| --- | --- |
+| `fig11.png`, `fig11.pdf` | Two panels comparing each model's forecast with the observed `OT` values on the standardized scale. |
+| `fig11_raw.png`, `fig11_raw.pdf` | The same comparison in the original units of `OT`. |
+| `fig11.csv` | Timestamps, observed values, and both models' forecasts for the plotted channel on the standardized and original scales. |
+| `fig11.npz` | Model inputs, ground truth, forecasts, timestamps, channel names, and standardization parameters for all seven channels. |
+| `figure_metrics.json` | Window details, weight checksums, configuration settings, and accuracy metrics for each forecast window. |
+| `fig11_hull.*` | Supplementary plots and data for the `HULL` channel. |
 
-- fig11.png 和 fig11.pdf 是标准化 OT 值的 FusAD、PatchTST 双面板图。
-- fig11_raw.png 和 fig11_raw.pdf 是原始 OT 单位的双面板图。
-- fig11.csv 和 fig11.npz 保存图中的时间戳、真实值、预测值和标准化参数。
-- figure_metrics.json 保存数据窗口、权重校验和、配置及单窗口指标。
-- fig11_hull.* 是脚本生成的 HULL 通道补充可视化。
+## Choose a forecast window and channel
 
-## 指定窗口和通道
+Use `--row` to specify the first row to forecast and `--channel` to select the channel to plot. The entire forecast window must fall within the test set.
 
-可以指定测试集中的预测起点和展示通道：
+```bash
+python plot_fig11.py --row 11520 --channel OT --device cpu
+```
 
-    python plot_fig11.py --row 11520 --channel OT --device cpu
+If you specify either option, the script writes the results to `results/custom/` by default.
 
-指定参数后，结果会写入 results/custom/。
+## Forecasting and plotting settings
 
-## 可视化协议
+- **Data.** The script reads all seven channels from `data/ETTh2.csv` in the order they appear in the CSV file.
+- **Standardization.** For each channel, the script computes the mean and population standard deviation using only rows `0:8640` (rows 0 through 8639).
+- **Forecast window.** Each model uses 336 hourly observations to forecast the next 96 hours.
+- **Displayed history.** Each plot shows the last 104 hours of observations before the forecast begins.
+- **Main figure.** The forecast for the `OT` channel starts at row `11520`, the first forecast origin in the test set.
+- **Model weights.** The script loads `weights/FusAD.pt` and `weights/PatchTST.pt`.
 
-- 数据文件为 data/ETTh2.csv，包含 7 个通道，顺序与 CSV 列顺序一致。
-- 标准化器只使用数据行 0:8640 拟合，标准差使用总体标准差。
-- 输入长度为 336，预测长度为 96。
-- 图中保留预测前 104 个历史点。
-- 主图使用测试集第一个预测起点 11520 和 OT 通道。
-- 权重文件为 weights/FusAD.pt 和 weights/PatchTST.pt。
-
-数据行编号从 0 开始，CSV 表头不计入行号。
+Row numbers start at zero and exclude the CSV header.
